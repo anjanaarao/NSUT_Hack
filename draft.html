@@ -1,0 +1,850 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CarePaws</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐾</text></svg>"
+    />
+
+    <style>
+      html, body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"; scroll-behavior:smooth; }
+      .glass { backdrop-filter: blur(10px); background: rgba(255,255,255,.7); }
+
+      /* === Horizontal auto-scroll track === */
+      .scroll-row { display: flex; gap: 1rem; width: max-content; animation: marquee 28s linear infinite; }
+      .scroll-row--slow { animation-duration: 36s; }
+      .scroll-row--reverse { animation-direction: reverse; }
+      .scroll-row:hover, .scroll-row:focus-within { animation-play-state: paused; }
+      @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+      /* Card layout + micro-interactions */
+      .card { transition: transform .20s ease, box-shadow .20s ease, background-color .20s ease; }
+      .card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0,0,0,.08); background-color: rgba(255,255,255,.9); }
+
+      /* Image header */
+      .card-media { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 1rem; }
+      .card-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+      /* Edge fade so rows feel infinite */
+      .mask-gradient {
+        -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
+                mask-image: linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
+      }
+
+      /* Respect reduced motion */
+      @media (prefers-reduced-motion: reduce) {
+        .scroll-row, .scroll-row--slow { animation: none; }
+        .hero-slide { transition: none !important; }
+        .hero-copy.animate-in { animation: none !important; }
+      }
+
+      /* Active nav */
+      .nav-active { color: #1d4ed8; font-weight: 600; }
+
+      /* ==== HOME: Full-screen hero with vertical swipe ==== */
+      .hero { position: relative; height: calc(100vh - 64px); overflow: hidden; background:#000; }
+      .hero-slide {
+        position: absolute; inset: 0;
+        background-size: cover; background-position: center;
+        background-color:#000;
+        transform: translateY(100%);
+        transition: transform 900ms cubic-bezier(.22,.61,.36,1);
+        will-change: transform;
+      }
+      .hero-slide.is-active { transform: translateY(0); z-index: 2; }
+      .hero-slide.is-above  { transform: translateY(-100%); z-index: 1; }
+      .hero-slide.is-below  { transform: translateY(100%); z-index: 0; }
+
+      .hero::after {
+        content: ""; position: absolute; inset: 0;
+        background: linear-gradient(0deg, rgba(0,0,0,.45), rgba(0,0,0,.25));
+        pointer-events: none; z-index: 3;
+      }
+
+      .hero-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; color: #fff; padding: 1.25rem; }
+
+      @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+      .hero-copy.animate-in { animation: fadeUp 700ms cubic-bezier(.22,.61,.36,1); }
+
+      /* Section spacing for vertical depth */
+      section { scroll-margin-top: 80px; }
+    </style>
+  </head>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const btn   = document.getElementById('openEmergency');
+    const panel = document.getElementById('emergencyPanel');
+
+    if (!btn || !panel) return;
+
+    const open = () => {
+      panel.classList.remove('hidden', 'opacity-0', 'translate-y-2');
+      btn.setAttribute('aria-expanded', 'true');
+    };
+    const close = () => {
+      panel.classList.add('opacity-0', 'translate-y-2');
+      // allow opacity/transform to animate, then hide
+      setTimeout(() => panel.classList.add('hidden'), 180);
+      btn.setAttribute('aria-expanded', 'false');
+    };
+    const isOpen = () => !panel.classList.contains('hidden');
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isOpen() ? close() : open();
+    });
+
+    // Click outside to close
+    document.addEventListener('click', (e) => {
+      if (isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) close();
+    });
+
+    // ESC to close
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(); });
+  });
+</script>
+
+
+  <body class="bg-white text-gray-800">
+    <!-- Sticky Navbar -->
+    <header class="sticky top-0 z-40 bg-white/80 backdrop-blur border-b">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center">
+          <a href="#home" data-scroll="#home" class="inline-flex items-center gap-2">
+            <img src="images/yosemite_logo.jpeg" alt="Yosemite Crew Logo" class="h-14 w-14 rounded-full object-cover" />
+          </a>
+        </div>
+
+        <nav class="hidden md:flex items-center gap-6 text-[15px] font-medium">
+          <button class="hover:text-gray-900" data-scroll="#home">Home</button>
+          <button class="hover:text-gray-900" data-scroll="#community">Community</button>
+          <button class="hover:text-gray-900" data-scroll="#about">About Us</button>
+          <button class="hover:text-gray-900" data-scroll="#pms">PMS</button>
+          <!-- <button class="hover:text-gray-900" data-scroll="#developers">Developers</button> -->
+          <button class="hover:text-gray-900" data-scroll="#contact">Contact Us</button>
+          <!-- Resources & Blog removed previously -->
+        </nav>
+
+        <!-- Multipet: opens dedicated view (NOT part of scroll) -->
+        <button id="profileSwitcher"
+          class="group relative inline-flex items-center gap-2 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 transition"
+          title="Open Multi-Pet Profiles"
+          onclick="openMultipet()">
+          <span class="sr-only">Multi-Pet Profiles</span>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6 text-gray-700 group-hover:text-gray-900">
+            <path d="M4.5 9.75a2.25 2.25 0 114.5 0 2.25 2.25 0 01-4.5 0zm10.5 0a2.25 2.25 0 114.5 0 2.25 2.25 0 01-4.5 0z"/>
+            <path d="M2.25 16.5c0-2.071 2.977-3.75 6.75-3.75s6.75 1.679 6.75 3.75v.75a.75.75 0 01-.75.75H3a.75.75 0 01-.75-.75v-.75zm10.5 0c0-.527.16-1.026.456-1.47 1.066-.32 2.3-.53 3.594-.53 3.773 0 6.75 1.679 6.75 3.75v.75a.75.75 0 01-.75.75h-8.25a.75.75 0 01-.75-.75v-.75z"/>
+          </svg>
+          <span class="hidden sm:block text-sm font-semibold text-gray-800">Multipet</span>
+        </button>
+      </div>
+    </header>
+
+<!-- Emergency FAB + Panel -->
+<div id="emergency-fab" class="fixed bottom-6 left-6 z-50">
+  <!-- Floating Button -->
+  <button id="openEmergency" type="button"
+          class="h-12 w-12 rounded-full bg-red-600 text-white shadow-lg grid place-items-center hover:bg-red-700 focus:outline-none"
+          title="Emergency" aria-controls="emergencyPanel" aria-expanded="false">
+    <!-- Alert icon -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1 1 0 01.894.553l9 18A1 1 0 0121 22H3a1 1 0 01-.894-1.447l9-18A1 1 0 0112 2zm0 6a1 1 0 00-1 1v5a1 1 0 102 0V9a1 1 0 00-1-1zm0 10a1.25 1.25 0 100-2.5 1.25 1.25 0 000 2.5z"/></svg>
+  </button>
+
+  <!-- Slide-up Panel -->
+  <div id="emergencyPanel"
+       class="hidden mt-3 w-[310px] rounded-2xl border bg-white shadow-xl overflow-hidden transition-all duration-200 ease-out transform opacity-0 translate-y-2">
+    <div class="px-4 py-3 bg-red-50 border-b">
+      <div class="text-sm font-bold text-red-700">Emergency Contacts</div>
+      <div class="text-xs text-gray-600">Tap to call. Save these numbers.</div>
+    </div>
+
+    <div class="p-3 space-y-3 text-sm">
+      <!-- Delhi / NCR -->
+      <div class="rounded-lg border p-3">
+        <!-- <div class="font-semibold">Delhi / NCR</div> -->
+        <div class="mt-2 space-y-2">
+          <a href="tel:+911123967555" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>Tis Hazari Govt Vet Hospital (24×7)</span><span class="text-blue-700 group-hover:underline">011 2396 7555</span>
+          </a>
+          <a href="tel:+919560802425" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>SGACC Ambulance (West Delhi)</span><span class="text-blue-700 group-hover:underline">+91 95608 02425</span>
+          </a>
+          <a href="tel:+918882325407" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>SGACC Ambulance (Alt)</span><span class="text-blue-700 group-hover:underline">+91 88823 25407</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Bengaluru
+      <div class="rounded-lg border p-3">
+        <div class="font-semibold">Bengaluru</div>
+        <div class="mt-2 space-y-2">
+          <a href="tel:+919845425678" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>CUPA Trauma & Rescue</span><span class="text-blue-700 group-hover:underline">+91 98454 25678</span>
+          </a>
+          <a href="tel:+918022947300" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>CUPA Rescue (Landline)</span><span class="text-blue-700 group-hover:underline">080 2294 7300</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- 
+      Chennai 
+      <div class="rounded-lg border p-3">
+        <div class="font-semibold">Chennai</div>
+        <div class="mt-2 space-y-2">
+          <a href="tel:+914446274999" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>Blue Cross of India (Rescue)</span><span class="text-blue-700 group-hover:underline">044 4627 4999</span>
+          </a>
+          <a href="tel:+914471819575" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>Blue Cross (Alt)</span><span class="text-blue-700 group-hover:underline">044 7181 9575</span>
+          </a>
+        </div>
+      </div>
+
+      Mumbai 
+      <div class="rounded-lg border p-3">
+        <div class="font-semibold">Mumbai</div>
+        <div class="mt-2 space-y-2">
+          <a href="tel:+919920737737" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>AMTM – Animals Matter To Me</span><span class="text-blue-700 group-hover:underline">+91 9920 737 737</span>
+          </a>
+        </div>
+      </div>
+
+      Pune 
+      <div class="rounded-lg border p-3">
+        <div class="font-semibold">Pune</div>
+        <div class="mt-2 space-y-2">
+          <a href="tel:+919172511100" class="group flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 hover:bg-gray-100">
+            <span>RESQ Charitable Trust (HQ)</span><span class="text-blue-700 group-hover:underline">+91 91725 11100</span>
+          </a>
+        </div>
+      </div> -->
+
+      <!-- Quick finder -->
+      <a href="https://www.google.com/maps/search/24x7+veterinary+hospital+near+me"
+         target="_blank"
+         class="block rounded-lg bg-blue-600 text-white text-center py-2 font-semibold hover:bg-blue-700">
+        Find nearest 24×7 clinic →
+      </a>
+
+      <!-- Disclaimer -->
+      <p class="text-xs text-gray-500 mt-2">
+        In life-threatening situations, head to the nearest emergency clinic immediately.
+      </p>
+    </div>
+  </div>
+</div>
+
+
+    <!-- Scrollable homepage ONLY -->
+    <main id="scrollRoot" class="min-h-[calc(100vh-64px)]">
+      <!-- HOME -->
+      <section id="home" class="block">
+        <div id="hero" class="hero">
+          <div class="hero-slide is-active" data-src="https://myospet.com/cdn/shop/files/Copy_of_Vet_graphic-_landscape.jpg?v=1712080954&width=3840" aria-hidden="true"></div>
+          <div class="hero-slide" data-src="https://images.pexels.com/photos/46024/pexels-photo-46024.jpeg?cs=srgb&dl=pexels-snapwire-46024.jpg&fm=jpg" aria-hidden="true"></div>
+          <div class="hero-slide" data-src="https://www.thesprucepets.com/thmb/VMESw8p8zyafdn-RTo5vBJJ4Iu0=/4000x0/filters:no_upscale():strip_icc()/spruce-pets-cutest-cats-16384c1bdb824b1d87861d62b2a73f4c.jpg|images/spruce-pets-cutest-cats-16384c1bdb824b1d87861d62b2a73f4c.jpg" aria-hidden="true"></div>
+          <div class="hero-slide" data-src="https://cbtdogbehaviour.com/wp-content/uploads/2023/11/A-landscape-image-illustrating-a-peaceful-veterinarian-clinic-setting.-In-the-foreground-a-gentle-medium-sized-dog-is-sitting-calm.png" aria-hidden="true"></div>
+
+          <div class="hero-overlay">
+            <div id="heroCopy" class="hero-copy max-w-3xl animate-in">
+              <h1 class="text-4xl sm:text-6xl font-black leading-tight">Helping You Help Pets</h1>
+              <p class="mt-4 text-white/90 text-lg sm:text-xl">Your One Stop Hub for Animal Welfare.</p>
+              <div class="mt-8 flex flex-wrap justify-center gap-4">
+                <a href="#pms" data-scroll="#pms" class="px-6 py-3 rounded-full bg-white text-gray-900 font-semibold shadow hover:opacity-90">⚡ Get Started</a>
+                <a href="#contact" data-scroll="#contact" class="px-6 py-3 rounded-full border border-white/70 text-white font-semibold hover:bg-white/10">◯ Book a Demo</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMMUNITY (unchanged content) -->
+      <section id="community" class="block">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+          <header class="mb-8">
+            <h2 class="text-3xl font-black tracking-tight">Community</h2>
+            <p class="text-gray-600 mt-1">Discover emerging shelter communities and leaders driving animal welfare across India.</p>
+          </header>
+
+          <div class="mb-10">
+            <h3 class="text-lg font-semibold text-gray-800 mb-3">Emerging Shelter Communities of India</h3>
+            <div class="relative overflow-hidden mask-gradient">
+              <div class="scroll-row" role="list">
+                <a role="listitem" target="_blank" href="https://instagram.com/wsdindia" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="images/WSD.jpeg" alt="Dogs in Mumbai city" /></div>
+                  <div class="text-base font-bold">The Welfare of Stray Dogs</div>
+                  <div class="text-sm text-gray-600">Mumbai</div>
+                  <div class="mt-2 text-blue-600 underline">@wsdindia</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://instagram.com/daranimals" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="images/dharamsala_animal_rescue_logo.jpeg" alt="Himachal landscape with dog" /></div>
+                  <div class="text-base font-bold">Dharamsala Animal Rescue (DAR)</div>
+                  <div class="text-sm text-gray-600">Dharamsala, Himachal Pradesh</div>
+                  <div class="mt-2 text-blue-600 underline">@daranimals</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://instagram.com/dog_temple_goa" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="images/dog temple goa.png" alt="Goa beach with dog" /></div>
+                  <div class="text-base font-bold">Dog Temple Goa</div>
+                  <div class="text-sm text-gray-600">Goa</div>
+                  <div class="mt-2 text-blue-600 underline">@dog_temple_goa</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://instagram.com/secondchancesanctuaryindia" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="images/karnataka.png" alt="Dog at shelter Bengaluru" /></div>
+                  <div class="text-base font-bold">Second Chance Sanctuary India</div>
+                  <div class="text-sm text-gray-600">Bengaluru, Karnataka</div>
+                  <div class="mt-2 text-blue-600 underline">@secondchancesanctuaryindia</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://instagram.com/worldforallanimaladoptions" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="images/world for care mumbai.png" alt="Puppy care Mumbai" /></div>
+                  <div class="text-base font-bold">World For All Animal Care</div>
+                  <div class="text-sm text-gray-600">Mumbai</div>
+                  <div class="mt-2 text-blue-600 underline">@worldforallanimaladoptions</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://instagram.com/rrsaindia" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="https://images.unsplash.com/photo-1548199973-03cce0bbc87b?q=80&w=1200" alt="Street dog India" /></div>
+                  <div class="text-base font-bold">RRSA India</div>
+                  <div class="text-sm text-gray-600">India-wide (NCR focus)</div>
+                  <div class="mt-2 text-blue-600 underline">@rrsaindia</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://animalaidunlimited.org" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSNZO_LjYpZJLugvMm8qY2FW-Eh40sh_YxW3A&s" alt="Animal Aid Udaipur" /></div>
+                  <div class="text-base font-bold">Animal Aid Unlimited</div>
+                  <div class="text-sm text-gray-600">Udaipur, Rajasthan</div>
+                  <div class="mt-2 text-blue-600 underline">animalaidunlimited.org</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://instagram.com/wsdindia" class="card min-w-[280px] max-w-xs rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="images/WSD.jpeg" alt="Dogs in Mumbai city" /></div>
+                  <div class="text-base font-bold">The Welfare of Stray Dogs</div>
+                  <div class="text-sm text-gray-600">Mumbai</div>
+                  <div class="mt-2 text-blue-600 underline">@wsdindia</div>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-semibold text-gray-800 mb-3">Emerging Leaders</h3>
+            <div class="relative overflow-hidden mask-gradient">
+              <div class="scroll-row scroll-row--slow scroll-row--reverse" role="list">
+                <a role="listitem" target="_blank" href="https://timesofindia.indiatimes.com/city/ranchi/animal-activist-turns-messiah-for-stray-dogs/articleshow/122118177.cms" class="card min-w-[320px] max-w-sm rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="https://static.toiimg.com/thumb/msid-122118266,width-1280,height-720,resizemode-72/122118266.jpg" alt="Rescue dogs portrait" /></div>
+                  <div class="text-base font-bold">Archie Sen</div>
+                  <div class="text-sm text-gray-600">Ranchi, Jharkhand</div>
+                  <p class="text-sm text-gray-700 mt-2">Rescued 2,000+ dogs; PAWC Foundation</p>
+                  <div class="mt-2 text-blue-600 underline">Times of India</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://timesofindia.indiatimes.com/city/bhubaneswar/over-500-dogs-rescued-by-woman-in-7-years/articleshow/120857911.cms" class="card min-w-[320px] max-w-sm rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQZLBElopEfLRmLeQgjCpJmidaxt9p9GyR87Q&s" alt="Community feeding drive" /></div>
+                  <div class="text-base font-bold">Rashmi Dhar</div>
+                  <div class="text-sm text-gray-600">Rourkela, Odisha</div>
+                  <p class="text-sm text-gray-700 mt-2">500+ rescues; mass feeding & drives</p>
+                  <div class="mt-2 text-blue-600 underline">Times of India</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://timesofindia.indiatimes.com/city/bhubaneswar/rourkela-doc-couple-turn-saviour-for-stray-injured-dogs/articleshow/117147995.cms" class="card min-w-[320px] max-w-sm rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="https://static.toiimg.com/thumb/msid-117147994,imgsize-56338,width-400,height-225,resizemode-72/117147994.jpg" alt="Doctors supporting stray animals" /></div>
+                  <div class="text-base font-bold">Dr. Sarangi & Dr. Mukherjee</div>
+                  <div class="text-sm text-gray-600">Rourkela, Odisha</div>
+                  <p class="text-sm text-gray-700 mt-2">Feed 45–55 strays daily</p>
+                  <div class="mt-2 text-blue-600 underline">Times of India</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://americankahani.com/perspectives/manavis-journey-a-story-of-compassion-and-complete-surrender-to-selfless-service/" class="card min-w-[320px] max-w-sm rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="https://images.healthshots.com/healthshots/hi/uploads/2023/11/29111114/Manavi-Rai-1.jpg" alt="Selfless service" /></div>
+                  <div class="text-base font-bold">Manavi Rai</div>
+                  <div class="text-sm text-gray-600">New Delhi, India</div>
+                  <p class="text-sm text-gray-700 mt-2">Grassroots caregiver & advocate</p>
+                  <div class="mt-2 text-blue-600 underline">Feature</div>
+                </a>
+
+                <a role="listitem" target="_blank" href="https://timesofindia.indiatimes.com/city/mangaluru/woman-committed-to-rescuing-feeding-stray-dogs-feted-in-delhi/articleshow/90088165.cms" class="card min-w-[320px] max-w-sm rounded-2xl bg-white border p-5 shadow-sm">
+                  <div class="card-media mb-4"><img src="https://www.mangaloretoday.com/contentfiles/2022/feb/Rajani%20Shetty24feb2023-2.JPG" alt="Recognition event" /></div>
+                  <div class="text-base font-bold">Rajani Damodar Shetty</div>
+                  <div class="text-sm text-gray-600">Mangaluru / Delhi</div>
+                  <p class="text-sm text-gray-700 mt-2">600+ rescues; saved animals from wells</p>
+                  <div class="mt-2 text-blue-600 underline">Times of India</div>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lost & Found -->
+          <div class="mt-14">
+            <h3 class="text-2xl font-bold text-gray-800 mb-3">📌 Lost & Found Bulletin Board</h3>
+            <p class="text-gray-600 mb-8">Share and discover lost, found, and reunited pets across India.</p>
+
+            <div class="grid md:grid-cols-3 gap-8">
+              <div class="relative bg-yellow-100 rounded-xl p-6 shadow-md transform rotate-[-1.5deg] hover:rotate-0 transition">
+                <span class="absolute -top-3 left-6 text-2xl">📌</span>
+                <img src="https://thepetlabco.com/learn/_next/image?url=https%3A%2F%2Fblog.thepetlabco.com%2Fwp-content%2Fuploads%2F2025%2F07%2Flabrador-retriever-dog.jpg&w=3840&q=75" alt="Lost Labrador" class="w-full h-40 object-cover rounded-lg mb-4 shadow-sm" />
+                <h4 class="font-extrabold text-gray-800">Lost: Bruno</h4>
+                <p class="text-sm text-gray-600">Labrador · Male · 2 yrs</p>
+                <p class="mt-2 text-sm text-gray-700">Missing since Aug 25 near Rohini Park, Delhi. Friendly, wearing a red collar.</p>
+                <button class="mt-4 w-full py-2 text-sm bg-yellow-500 text-white rounded-lg hover:bg-yellow-600">Contact Owner</button>
+              </div>
+
+              <div class="relative bg-green-100 rounded-xl p-6 shadow-md transform rotate-[1.5deg] hover:rotate-0 transition">
+                <span class="absolute -top-3 left-6 text-2xl">📌</span>
+                <img src="https://pawstro.com//wp-content/uploads/2022/06/indiandog.jpg" alt="Found Indie Dog" class="w-full h-40 object-cover rounded-lg mb-4 shadow-sm" />
+                <h4 class="font-extrabold text-gray-800">Found: Indie Pup</h4>
+                <p class="text-sm text-gray-600">Puppy · Female · ~6 months</p>
+                <p class="mt-2 text-sm text-gray-700">Found near Connaught Place, Delhi. Currently safe with rescuer. Looking for original family or new home.</p>
+                <button class="mt-4 w-full py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700">Reach Rescuer</button>
+              </div>
+
+              <div class="relative bg-blue-100 rounded-xl p-6 shadow-md transform rotate-[-2deg] hover:rotate-0 transition">
+                <span class="absolute -top-3 left-6 text-2xl">📌</span>
+                <img src="https://static.vecteezy.com/system/resources/thumbnails/008/951/892/small_2x/cute-puppy-pomeranian-mixed-breed-pekingese-dog-run-on-the-grass-with-happiness-photo.jpg" alt="Adopted Dog" class="w-full h-40 object-cover rounded-lg mb-4 shadow-sm" />
+                <h4 class="font-extrabold text-gray-800">Reunited: Simba</h4>
+                <p class="text-sm text-gray-600">Beagle · 3 yrs</p>
+                <p class="mt-2 text-sm text-gray-700">Lost in Gurgaon last month, found after 10 days thanks to community alerts. Back home safe 🏡.</p>
+                <span class="mt-4 inline-block px-3 py-1 text-xs bg-blue-200 text-blue-700 rounded-full">Success Story</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+     <!-- ABOUT -->
+<section id="about" class="block bg-gray-50">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <div class="grid lg:grid-cols-2 gap-10 items-center">
+      <!-- Copy -->
+      <div>
+        <h2 class="text-3xl sm:text-4xl font-black tracking-tight">
+          🐾 About Us  YosemiteCrew×CarePaws
+        </h2>
+
+        <p class="mt-4 text-gray-700 leading-relaxed">
+          At CarePaws, we believe every pet deserves compassionate and accessible care. Our intelligent 
+          platform connects pet parents, vets, and welfare organizations; bringing help just a tap or voice command away.
+        </p>
+
+        <!-- <p class="mt-3 text-gray-700 leading-relaxed">
+          Pet care can feel overwhelming — from tracking vaccines to urgent support. CarePaws simplifies this with an AI-driven Veterinary OS, 
+          keeping well-being at the center as a trusted ally for pet parents, vets, and shelters.
+        </p> -->
+
+        <!-- Features -->
+        <div class="mt-6 grid sm:grid-cols-2 gap-3">
+          <div class="rounded-xl border bg-white p-4">
+            <div class="font-semibold">Voice-Enabled Conversations</div>
+            <p class="text-sm text-gray-600 mt-1">
+              Hands-free voice chat for booking, guidance, and emergencies.
+            </p>
+          </div>
+
+          <div class="rounded-xl border bg-white p-4">
+            <div class="font-semibold">Smart Scheduling</div>
+            <p class="text-sm text-gray-600 mt-1">
+              Book vets in real time with calendar sync and reminders.
+            </p>
+          </div>
+
+          <div class="rounded-xl border bg-white p-4">
+            <div class="font-semibold">Multi-Pet Profiles</div>
+            <p class="text-sm text-gray-600 mt-1">
+              One account with personalized histories for each pet.
+            </p>
+          </div>
+
+          <div class="rounded-xl border bg-white p-4">
+            <div class="font-semibold">Adoption & Compassion</div>
+            <p class="text-sm text-gray-600 mt-1">
+              Connects families with shelters and supports adoption drives.
+            </p>
+          </div>
+
+          <div class="sm:col-span-2 rounded-xl border bg-white p-4">
+            <div class="font-semibold">Emergency Guidance</div>
+            <p class="text-sm text-gray-600 mt-1">
+              Instant first-aid guidance and connection to veterinary helplines.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metrics / Trust -->
+      <div class="grid grid-cols-3 gap-4">
+        <div class="rounded-2xl border bg-white p-6 text-center shadow-sm">
+          <div class="text-4xl font-black tracking-tight">50k+</div>
+          <div class="text-xs text-gray-500 mt-1">Pet records managed</div>
+        </div>
+        <div class="rounded-2xl border bg-white p-6 text-center shadow-sm">
+          <div class="text-4xl font-black tracking-tight">100+</div>
+          <div class="text-xs text-gray-500 mt-1">Clinics & shelters</div>
+        </div>
+        <div class="rounded-2xl border bg-white p-6 text-center shadow-sm">
+          <div class="text-4xl font-black tracking-tight">24/7</div>
+          <div class="text-xs text-gray-500 mt-1">Cloud access</div>
+        </div>
+
+        <div class="col-span-3 rounded-2xl bg-gradient-to-r from-gray-900 to-gray-700 p-[1px]">
+          <div class="rounded-[14px] bg-white p-5">
+            <div class="text-sm text-gray-700">
+              Built with love for vets, caregivers, and pet parents.
+            </div>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <span class="px-3 py-1 text-xs rounded-full bg-gray-100 text-gray-800 font-semibold">Import/Export Ready</span>
+              <span class="px-3 py-1 text-xs rounded-full bg-gray-100 text-gray-800 font-semibold">Consent-driven</span>
+              <span class="px-3 py-1 text-xs rounded-full bg-gray-100 text-gray-800 font-semibold">Offline-first</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-span-3 rounded-2xl border bg-white p-4">
+          <div class="text-xs font-semibold text-gray-500 mb-2">What you can expect</div>
+          <ul class="space-y-2 text-sm text-gray-700">
+            <li class="flex gap-2"><span></span><span>Minutes to onboard, not weeks</span></li>
+            <li class="flex gap-2"><span></span><span>No vendor lock-in; export anytime</span></li>
+            <li class="flex gap-2"><span></span><span>Fast support from makers</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+      <!-- PMS -->
+      <section id="pms" class="block bg-white-50">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <h2 class="text-3xl font-black">Practice Management Suite (PMS)</h2>
+          <p class="mt-2 text-gray-600">Everything you need to run your practice with confidence.</p>
+          <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div class="rounded-xl border p-6 bg-white"><div class="text-lg font-semibold">Appointments</div><p class="text-gray-600 mt-1">Smart calendar, reminders, multi-branch scheduling.</p></div>
+            <div class="rounded-xl border p-6 bg-white"><div class="text-lg font-semibold">Medical Records</div><p class="text-gray-600 mt-1">SOAP notes, imaging, lab results, PDFs & attachments.</p></div>
+            <div class="rounded-xl border p-6 bg-white"><div class="text-lg font-semibold">Billing & Invoicing</div><p class="text-gray-600 mt-1">Estimates, invoices, taxes, and exports.</p></div>
+            <div class="rounded-xl border p-6 bg-white"><div class="text-lg font-semibold">Inventory</div><p class="text-gray-600 mt-1">Stock, batch & expiry, purchase orders.</p></div>
+            <div class="rounded-xl border p-6 bg-white"><div class="text-lg font-semibold">Analytics</div><p class="text-gray-600 mt-1">Dashboards for revenue, care quality, and growth.</p></div>
+            <div class="rounded-xl border p-6 bg-white"><div class="text-lg font-semibold">Integrations</div><p class="text-gray-600 mt-1">Payments, messaging, telehealth, and more.</p></div>
+          <!-- </div>
+          <div class="mt-10"><a href="#contact" data-scroll="#contact" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-gray-900 text-white font-semibold">Request a demo →</a></div>
+        </div> -->
+      </section>
+
+      <!-- DEVELOPERS
+      <section id="developers" class="block bg-white">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <div class="flex flex-col lg:flex-row gap-10">
+            <div class="lg:w-1/2">
+              <h2 class="text-3xl font-black">Developers</h2>
+              <p class="mt-2 text-gray-600">Build apps and automations with our APIs and webhooks.</p>
+              <ul class="mt-4 space-y-2 text-gray-700">
+                <li>✅ REST APIs for pets, clients, invoices, inventory</li>
+                <li>✅ Webhooks for appointments, payments, record updates</li>
+                <li>✅ OAuth scopes & sandbox keys</li>
+              </ul>
+              <div class="mt-6 rounded-xl border bg-gray-50 p-4">
+                <div class="text-xs font-semibold text-gray-500 mb-2">Quick Start</div>
+<pre class="text-xs overflow-auto"><code>// fetch pets
+fetch('/api/v1/pets', { headers: { Authorization: 'Bearer &lt;token&gt;' }})
+  .then(r =&gt; r.json())
+  .then(console.log);</code></pre>
+              </div>
+            </div>
+            <div class="lg:w-1/2">
+              <div class="grid sm:grid-cols-2 gap-6">
+                <a class="rounded-xl border p-6 hover:bg-gray-50" href="#" target="_blank"><div class="font-semibold">API Docs</div><div class="text-sm text-gray-600 mt-1">Models, endpoints, examples</div></a>
+                <a class="rounded-xl border p-6 hover:bg-gray-50" href="#" target="_blank"><div class="font-semibold">Webhook Events</div><div class="text-sm text-gray-600 mt-1">Subscribe to changes</div></a>
+                <a class="rounded-xl border p-6 hover:bg-gray-50" href="#" target="_blank"><div class="font-semibold">SDKs</div><div class="text-sm text-gray-600 mt-1">JS/TS, Python</div></a>
+                <a class="rounded-xl border p-6 hover:bg-gray-50" href="#" target="_blank"><div class="font-semibold">Changelog</div><div class="text-sm text-gray-600 mt-1">What’s new</div></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section> -->
+
+      <!-- EMERGENCY -->
+      <!-- <section id="emergency" class="block bg-white">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <h2 class="text-3xl font-black">Emergency</h2>
+          <p class="mt-2 text-gray-600">In case of emergencies, contact your nearest 24×7 veterinary hospital.</p>
+          <ul class="mt-6 space-y-2 text-gray-700">
+            <li>🚑 Stabilize airway and bleeding first</li>
+            <li>📍 Share live location with responders</li>
+            <li>🧾 Carry last prescription & allergy info</li>
+          </ul>
+        </div>
+      </section> -->
+
+      <!-- CONTACT -->
+      <section id="contact" class="block bg-gray-50">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <h2 class="text-3xl font-black">Contact Us</h2>
+          <p class="mt-2 text-gray-600">We’d love to hear from you! Fill out the form and we’ll get back shortly.</p>
+          <form class="mt-8 space-y-4" onsubmit="event.preventDefault(); alert('Thanks! We received your message.');">
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div><label class="text-sm text-gray-600">First name</label><input class="mt-1 w-full rounded-lg border px-3 py-2" required /></div>
+              <div><label class="text-sm text-gray-600">Last name</label><input class="mt-1 w-full rounded-lg border px-3 py-2" required /></div>
+            </div>
+            <div><label class="text-sm text-gray-600">Email</label><input type="email" class="mt-1 w-full rounded-lg border px-3 py-2" required /></div>
+            <div><label class="text-sm text-gray-600">Message</label><textarea class="mt-1 w-full rounded-lg border px-3 py-2 h-32" required></textarea></div>
+            <button class="px-5 py-3 rounded-full bg-gray-900 text-white font-semibold">Send message</button>
+          </form>
+          <div class="mt-10 text-sm text-gray-600">Or email us at <a href="mailto:hello@yosemitecrew.com" class="text-blue-700 underline">hello@yosemitecrew.com</a></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- (Optional) Simple Footer -->
+    <footer class="border-t">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-gray-600 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div>© <span id="year"></span> Yosemite Crew. All rights reserved.</div>
+        <div class="flex items-center gap-4">
+          <a class="hover:underline" href="#about" data-scroll="#about">About</a>
+          <a class="hover:underline" href="#developers" data-scroll="#developers">Developers</a>
+          <a class="hover:underline" href="#contact" data-scroll="#contact">Contact</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- MULTIPET: OUTSIDE scrollRoot, hidden by default; opens via icon -->
+    <section id="multipet" class="hidden">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-3xl font-bold">My Pets</h2>
+          <div class="flex gap-3">
+            <button class="px-4 py-2 rounded-md bg-blue-600 text-white font-semibold hover:bg-blue-700">+ Add Pet</button>
+            <button class="px-4 py-2 rounded-md border font-semibold hover:bg-gray-50" onclick="closeMultipet()">← Back to site</button>
+          </div>
+        </div>
+        <p class="text-gray-600 mb-8">Manage your pets' profiles and medical history</p>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <div class="rounded-xl border bg-white p-6 shadow-sm">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-orange-100 grid place-items-center">🐶</div>
+                <div><div class="font-bold text-lg">Bella</div><div class="text-gray-600 text-sm">Golden Retriever · 3 years</div></div>
+              </div>
+              <button class="text-blue-600 hover:underline text-sm">Edit</button>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-4 text-sm">
+              <div><span class="text-gray-500">Type:</span> Dog</div>
+              <div><span class="text-gray-500">Weight:</span> 28 kg</div>
+            </div>
+            <div class="mt-3">
+              <div class="text-gray-500 text-sm mb-2">Vaccinations:</div>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold">Rabies</span>
+                <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold">DHPP</span>
+                <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold">Bordetella</span>
+              </div>
+            </div>
+            <div class="mt-6 flex gap-3">
+              <input id="file-bella" type="file" accept="application/pdf" class="hidden" />
+              <button id="view-bella" class="inline-flex items-center gap-2 px-4 py-2 rounded-md border font-semibold hover:bg-gray-50 disabled:opacity-50" disabled onclick="viewRecord('bella')">📄 View Record</button>
+              <button class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-gray-900 text-white font-semibold hover:opacity-95" onclick="triggerUpload('bella')">⬆️ Upload</button>
+            </div>
+          </div>
+
+          <div class="rounded-xl border bg-white p-6 shadow-sm">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-blue-100 grid place-items-center">🐱</div>
+                <div><div class="font-bold text-lg">Whiskers</div><div class="text-gray-600 text-sm">Maine Coon · 5 years</div></div>
+              </div>
+              <button class="text-blue-600 hover:underline text-sm">Edit</button>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-4 text-sm">
+              <div><span class="text-gray-500">Type:</span> Cat</div>
+              <div><span class="text-gray-500">Weight:</span> 6 kg</div>
+            </div>
+            <div class="mt-3">
+              <div class="text-gray-500 text-sm mb-2">Vaccinations:</div>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold">FVRCP</span>
+                <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold">Rabies</span>
+              </div>
+            </div>
+            <div class="mt-6 flex gap-3">
+              <input id="file-whiskers" type="file" accept="application/pdf" class="hidden" />
+              <button id="view-whiskers" class="inline-flex items-center gap-2 px-4 py-2 rounded-md border font-semibold hover:bg-gray-50 disabled:opacity-50" disabled onclick="viewRecord('whiskers')">📄 View Record</button>
+              <button class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-gray-900 text-white font-semibold hover:opacity-95" onclick="triggerUpload('whiskers')">⬆️ Upload</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OmniDim Config -->
+    <script>
+      window.OMNI_WIDGET_CONFIG = {
+        user: { id: "demo-user-001", role: "pet_parent" },
+        context: { app: "Yosemite Crew — Veterinary OS", page: "home" },
+        ui: { position: "right", zIndex: 60 }
+      };
+    </script>
+    <script id="omnidimension-web-widget" async src="https://backend.omnidim.io/web_widget.js?secret_key=2fb7bdc2600bb782f679d5b71eb37a67"></script>
+
+    <!-- ===== Core JS: smooth scroll nav + Hero slider + Multipet toggle ===== -->
+    <script>
+      // Year in footer
+      document.getElementById('year').textContent = new Date().getFullYear();
+
+      // Smooth scroll on all [data-scroll] triggers
+      function scrollToTarget(sel) {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      document.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-scroll]');
+        if (!t) return;
+        e.preventDefault();
+        const sel = t.getAttribute('data-scroll');
+        scrollToTarget(sel);
+      });
+
+      // Active nav highlighting based on section in view (homepage sections only)
+      const sections = Array.from(document.querySelectorAll('#scrollRoot > section'));
+      const navBtns = Array.from(document.querySelectorAll('nav [data-scroll], footer [data-scroll]'));
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const id = '#' + entry.target.id;
+            navBtns.forEach(b => b.classList.toggle('nav-active', b.getAttribute('data-scroll') === id));
+            if (window.OMNI_WIDGET_CONFIG?.context) window.OMNI_WIDGET_CONFIG.context.page = entry.target.id;
+          }
+        });
+      }, { rootMargin: '-40% 0px -55% 0px', threshold: 0.05 });
+      sections.forEach(s => obs.observe(s));
+
+      // === PDF upload/view handlers (used in Multipet) ===
+      function triggerUpload(petId) {
+        const input = document.getElementById(`file-${petId}`);
+        if (input) {
+          input.click();
+          input.onchange = () => {
+            const viewBtn = document.getElementById(`view-${petId}`);
+            if (input.files && input.files.length && viewBtn) viewBtn.disabled = false;
+          };
+        }
+      }
+      function viewRecord(petId) {
+        const input = document.getElementById(`file-${petId}`);
+        if (!input || !input.files?.length) return;
+        const file = input.files[0];
+        if (file.type !== 'application/pdf') { alert('Please upload a PDF file.'); return; }
+        const url = URL.createObjectURL(file);
+        window.open(url, '_blank');
+      }
+      window.triggerUpload = triggerUpload;
+      window.viewRecord = viewRecord;
+
+      /* ===== Home vertical-swipe carousel ===== */
+      const hero = document.getElementById('hero');
+      const slides = hero ? Array.from(hero.querySelectorAll('.hero-slide')) : [];
+      const copy   = document.getElementById('heroCopy');
+      let heroIndex = 0, heroTimer = null;
+      const TRANSITION_MS = 900, PAD_MS = 950;
+
+      function tryLoad(urls) {
+        return new Promise(resolve => {
+          const tryOne = (i) => {
+            if (i >= urls.length) return resolve(null);
+            const u = urls[i].trim();
+            if (!u) return tryOne(i+1);
+            const img = new Image();
+            img.onload = () => resolve(u);
+            img.onerror = () => tryOne(i+1);
+            img.referrerPolicy = "no-referrer";
+            img.src = u;
+          };
+          tryOne(0);
+        });
+      }
+      function applyBg(el, url) { if (url) el.style.backgroundImage = `url("${url}")`; }
+
+      async function preloadSlides() {
+        for (const s of slides) {
+          const list = (s.dataset.src || "").split("|");
+          const good = await tryLoad(list);
+          applyBg(s, good || list[0]);
+        }
+      }
+
+      function heroNext(){
+        if(!slides.length) return;
+        const curr = slides[heroIndex];
+        const next = slides[(heroIndex+1)%slides.length];
+
+        curr.classList.remove('is-active'); curr.classList.add('is-above');
+        next.classList.remove('is-below');  next.classList.add('is-active');
+
+        setTimeout(() => { curr.classList.remove('is-above'); curr.classList.add('is-below'); }, PAD_MS);
+
+        if (copy) { copy.classList.remove('animate-in'); void copy.offsetWidth; copy.classList.add('animate-in'); }
+
+        heroIndex = (heroIndex+1)%slides.length;
+      }
+
+      function heroCarouselPlay(){ if(!heroTimer) heroTimer = setInterval(heroNext, 5000); }
+      function heroCarouselPause(){ clearInterval(heroTimer); heroTimer = null; }
+
+      document.addEventListener('DOMContentLoaded', async () => {
+        if (!hero) return;
+        slides.forEach((s, i) => s.classList.toggle('is-active', i===0));
+        slides.forEach((s, i) => { if (i>0) s.classList.add('is-below'); });
+        await preloadSlides();
+        heroCarouselPlay();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) heroCarouselPause();
+        else heroCarouselPlay();
+      });
+
+      // Pause hero when it's out of view; resume when visible
+      const heroIO = new IntersectionObserver((entries)=>{
+        entries.forEach(e=>{
+          if(e.isIntersecting) heroCarouselPlay();
+          else heroCarouselPause();
+        });
+      }, { threshold: 0.25 });
+      if (hero) heroIO.observe(hero);
+
+      /* ===== Multipet open/close (separate view) ===== */
+      function openMultipet(){
+        document.getElementById('scrollRoot')?.classList.add('hidden');
+        document.getElementById('multipet')?.classList.remove('hidden');
+        heroCarouselPause();
+        // Clear nav highlight since we're off the scrollable page
+        document.querySelectorAll('.nav-active').forEach(el => el.classList.remove('nav-active'));
+        if (window.OMNI_WIDGET_CONFIG?.context) window.OMNI_WIDGET_CONFIG.context.page = 'multipet';
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      function closeMultipet(){
+        document.getElementById('multipet')?.classList.add('hidden');
+        document.getElementById('scrollRoot')?.classList.remove('hidden');
+        // Resume hero if visible
+        const rect = hero?.getBoundingClientRect();
+        if (rect && rect.top < window.innerHeight && rect.bottom > 0) heroCarouselPlay();
+        // IntersectionObserver will handle page context/highlighting
+      }
+      window.openMultipet = openMultipet;
+      window.closeMultipet = closeMultipet;
+    </script>
+  </body>
+</html>
+```
